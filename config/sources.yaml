@@ -1,0 +1,82 @@
+# Источники ленты. Проверены 15.10.2026.
+#
+# route:
+#   fixed          — всегда в ветку topic
+#   keywords       — раскладка по ключевым словам, если ничего не совпало — в topic
+#   keywords_only  — раскладка по ключевым словам, если ничего не совпало — выбросить
+#   filter_only    — пропустить, только если совпала хоть одна ветка, но писать в topic
+# urgent: может ли сообщение источника попасть копией в 🚨 (по умолчанию да для Telegram и бирж).
+# max_silence_hours: через сколько часов тишины источник попадёт в список «молчит» в сводке.
+
+telegram:
+  - {handle: BWEnews,             name: BWEnews,              topic: crypto}
+  - {handle: watcherguru,         name: Watcher Guru,         topic: crypto}
+  - {handle: wublockchainenglish, name: Wu Blockchain,        topic: crypto}
+  - {handle: TreeNewsFeed,        name: Tree News,            topic: crypto, max_silence_hours: 720}
+  - {handle: cointelegraph,       name: Cointelegraph,        topic: crypto}
+  - {handle: incrypted,           name: Incrypted,            topic: crypto}
+  - {handle: forklog,             name: ForkLog,              topic: crypto}
+  - {handle: pumpfun,             name: Pump.fun,             topic: memes, route: fixed, max_silence_hours: 336}
+  - {handle: whale_alert_io,      name: Whale Alert,          topic: whales, route: fixed, urgent: false}
+  - {handle: lookonchainchannel,  name: Lookonchain,          topic: whales, route: fixed, urgent: false}
+  - {handle: glassnode,           name: Glassnode,            topic: whales, route: fixed, urgent: false}
+  - {handle: WalterBloomberg,     name: Walter Bloomberg,     topic: us, note: "неофиц., не Bloomberg"}
+  # FinancialJuice — ~300 сообщений в сутки; пропускаем только то, что легло в какую-нибудь ветку.
+  - {handle: financialjuice,      name: FinancialJuice,       topic: us, route: keywords_only}
+  - {handle: markettwits,         name: MarketTwits,          topic: us, route: keywords_only}
+  - {handle: AK47pfl,             name: РДВ,                  topic: us, route: keywords_only}
+  - {handle: MarketOverview,      name: MarketOverview,       topic: us, route: keywords_only}
+  - {handle: interfaxonline,      name: Интерфакс,            topic: macro, route: keywords_only}
+  - {handle: prime1,              name: ПРАЙМ,                topic: macro, route: keywords_only}
+  - {handle: unfolded,            name: unfolded,             topic: macro}
+  - {handle: oil_capital,         name: Нефть и Капитал,      topic: commodities, route: fixed}
+  - {handle: oilfly,              name: Oilfly,               topic: commodities, route: fixed}
+
+rss:
+  # Сайты → 📰 Статьи: раз в час одной подборкой заголовков, без копий в 🚨.
+  # Крипто.
+  - {id: coindesk,        name: CoinDesk,         url: "https://www.coindesk.com/arc/outboundfeeds/rss/", topic: articles}
+  - {id: cointelegraph,   name: Cointelegraph,    url: "https://cointelegraph.com/rss", topic: articles}
+  - {id: theblock,        name: The Block,        url: "https://www.theblock.co/rss.xml", topic: articles}
+  - {id: decrypt,         name: Decrypt,          url: "https://decrypt.co/feed", topic: articles}
+  - {id: bitcoinmagazine, name: Bitcoin Magazine, url: "https://bitcoinmagazine.com/.rss/full/", topic: articles}
+  - {id: cryptoslate,     name: CryptoSlate,      url: "https://cryptoslate.com/feed/", topic: articles}
+  - {id: thedefiant,      name: The Defiant,      url: "https://thedefiant.io/api/feed", topic: articles}
+  - {id: forklog_site,    name: ForkLog,          url: "https://forklog.com/feed", topic: articles}
+  - {id: incrypted_site,  name: Incrypted,        url: "https://incrypted.com/feed/", topic: articles}
+  # США и рынки → 📰 Статьи.
+  - {id: cnbc_markets,    name: CNBC Markets,     url: "https://search.cnbc.com/rs/search/combinedcms/view.xml?partnerId=wrss01&id=20910258", topic: articles}
+  - {id: marketwatch,     name: MarketWatch,      url: "https://feeds.content.dowjones.io/public/rss/mw_topstories", topic: articles}
+  - {id: wsj_markets,     name: WSJ Markets,      url: "https://feeds.content.dowjones.io/public/rss/RSSMarketsMain", topic: articles}
+  - {id: inv_commod,      name: Investing.com (сырьё), url: "https://www.investing.com/rss/news_11.rss", topic: articles}
+  - {id: investinglive,   name: InvestingLive,    url: "https://investinglive.com/feed/", topic: articles}
+  - {id: oilprice,        name: OilPrice,         url: "https://oilprice.com/rss/main", topic: articles}
+  # Первоисточники США.
+  - {id: fed_press,       name: ФРС,              url: "https://www.federalreserve.gov/feeds/press_all.xml", topic: macro, route: fixed, urgent: true, interval: 60, ads: false}
+  - {id: fed_speeches,    name: ФРС (речи),       url: "https://www.federalreserve.gov/feeds/speeches.xml", topic: macro, route: fixed, ads: false}
+  - {id: sec_press,       name: SEC,              url: "https://www.sec.gov/news/pressreleases.rss", topic: us, route: keywords_only, urgent: true, ads: false}
+  - {id: bea,             name: BEA,              url: "https://apps.bea.gov/rss/rss.xml", topic: macro, route: fixed, urgent: true, ads: false}
+  - {id: whitehouse,      name: Белый дом,        url: "https://www.whitehouse.gov/news/feed/", topic: macro, route: keywords_only, ads: false}
+  - {id: wh_actions,      name: Белый дом (указы), url: "https://www.whitehouse.gov/presidential-actions/feed/", topic: macro, route: keywords_only, urgent: true, ads: false}
+  # Трамп: архив Truth Social. Посты без текста (видео, картинки) пропускаются.
+  - {id: trump, name: Трамп (Truth Social), url: "https://www.trumpstruth.org/feed", topic: people, route: fixed, kind: trump, interval: 30, max_silence_hours: 72, ads: false}
+
+exchanges:
+  # Опрос раз в interval секунд. Сообщения собираются по-русски из заголовка.
+  - {id: binance, name: Binance, interval: 12}
+  - {id: upbit,   name: Upbit,   interval: 12}
+  - {id: bybit,   name: Bybit,   interval: 20}
+  - {id: bithumb, name: Bithumb, interval: 20}
+
+calendar:
+  url: "https://nfs.faireconomy.media/ff_calendar_thisweek.json"
+  countries: [USD]
+  impact: [High]
+  remind_minutes_before: 15
+  timezone: Asia/Almaty
+  morning_digest_hour: 8
+
+defaults:
+  rss_interval: 90
+  tg_web_interval: 60
+  max_silence_hours: 48

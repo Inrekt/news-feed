@@ -1,0 +1,84 @@
+# Лента новостей 24/7 на бесплатных минутах Actions: смена живёт ~5ч40м (потолок задания
+# у GitHub — 6 часов) и перед смертью запускает следующую. Старт цепочки —
+# вручную через «Run workflow». Cron ниже — страховка, если цепочка оборвалась.
+#
+# Одновременно может идти только ОДНА смена: две копии одной сессии Telegram убивают
+# друг друга (AUTH_KEY_DUPLICATED). Это и гарантирует concurrency ниже — новый запуск
+# ждёт в очереди, а не стартует рядом.
+name: runner
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '23 */6 * * *'
+
+concurrency:
+  group: runner
+  cancel-in-progress: false
+
+permissions:
+  actions: write
+  contents: write
+
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with:
+          python-version: "3.12"
+          enable-cache: true
+      - run: uv sync --frozen
+
+      # Архив живёт в отдельной ветке: он переживает смены, а история ветки не
+      # растёт — push-state.sh каждый раз переписывает единственный коммит.
+      - name: Подключить ветку архива
+        run: |
+          git fetch origin state || true
+          if git rev-parse --quiet --verify origin/state >/dev/null; then
+            git worktree add state origin/state
+          else
+            git worktree add --orphan -b state state \
+              || { git checkout --orphan state && git rm -rf . \
+                   && git commit --allow-empty -m init && git push origin state \
+                   && git checkout main && git worktree add state origin/state; }
+          fi
+
+      - name: Смена
+        id: shift
+        env:
+          BOT_TOKEN: ${{ secrets.BOT_TOKEN }}
+          GROUP_ID: ${{ secrets.GROUP_ID }}
+          TG_API_ID: ${{ secrets.TG_API_ID }}
+          TG_API_HASH: ${{ secrets.TG_API_HASH }}
+          TG_SESSION: ${{ secrets.TG_SESSION }}
+          STATE_GIT: '1'
+        run: |
+          if [ -z "$BOT_TOKEN" ] || [ -z "$GROUP_ID" ]; then
+            echo "секреты BOT_TOKEN/GROUP_ID не заданы — запускать нечего"
+            exit 0
+          fi
+          started=$(date +%s)
+          # Смену ограничивает сама лента через --max-runtime-minutes. Падение процесса
+          # не роняет шаг: решает следующий шаг, по uptime.
+          uv run python -m newsfeed.main --max-runtime-minutes 335 || true
+          echo "uptime_sec=$(( $(date +%s) - started ))" >> "$GITHUB_OUTPUT"
+
+      # Цепочку продолжаем, ТОЛЬКО если смена реально прожила своё. Мгновенный
+      # выход означает системную поломку — протухший токен, чужой опрос
+      # обновлений — и без этой проверки получим шторм перезапусков раз в минуту.
+      - name: Следующая смена
+        if: always() && steps.shift.outputs.uptime_sec != '' && steps.shift.outputs.uptime_sec > 1800
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run runner.yml -R "$GITHUB_REPOSITORY"
+
+      - name: Смена оборвалась слишком быстро
+        if: always() && steps.shift.outputs.uptime_sec != '' && steps.shift.outputs.uptime_sec <= 1800
+        run: |
+          echo "::error::Смена прожила ${{ steps.shift.outputs.uptime_sec }}с (меньше 30 минут) — цепочка остановлена."
+          echo "Обычно это протухший BOT_TOKEN, неверный GROUP_ID или в группе выключены Темы."
+          echo "Следующая попытка — по расписанию."
+          exit 1

@@ -1,0 +1,192 @@
+# Правила ленты. Все шаблоны — регулярные выражения Python, без учёта регистра.
+# Чтобы шаблон учитывал регистр (тикеры вроде WIF, CZ), оберните его в (?-i:...).
+
+topics:
+  # icon_color — только из разрешённых Telegram значений.
+  urgent:      {title: "🚨 Срочное",                   icon_color: 16478047}
+  crypto:      {title: "₿ Крипто",                     icon_color: 16766590}
+  memes:       {title: "🐸 Мемкоины и листинги",       icon_color: 9367192}
+  us:          {title: "📈 США / Насдак",              icon_color: 7322096}
+  macro:       {title: "🏦 Макро и ФРС",               icon_color: 13338331}
+  commodities: {title: "🛢 Сырьё",                     icon_color: 16749490}
+  people:      {title: "🐦 Трамп / Маск / первые лица", icon_color: 7322096}
+  whales:      {title: "🐋 Киты и ончейн",             icon_color: 9367192}
+  articles:    {title: "📰 Статьи",                    icon_color: 13338331}
+  calendar:    {title: "📅 Календарь",                 icon_color: 16766590}
+  service:     {title: "⚙️ Служебное",                 icon_color: 13338331}
+
+ads:
+  # Пометки рекламы. Российские каналы по закону ставят «Реклама» и erid.
+  text:
+    - '(?m)^\W*реклама\b'
+    - '#реклама'
+    - '\berid\b'
+    - '#ad\b'
+    - '#partner'
+    - '#партн[её]р'
+    - 'партн[её]рск\w* (пост|материал|публикац)'
+    - '\bsponsored\b'
+    - '\bpromoted\b'
+    - '\bgiveaway\b'
+    - 'разыгрываем'
+    - 'розыгрыш\w* (призов|среди подписчиков)'
+    - 'участвуй\w* в розыгрыше'
+    - 'промокод'
+    - '\bpromo ?code\b'
+    - 't\.me/\+'
+    - 't\.me/joinchat'
+  # Рубрики RSS и куски адресов, по которым отсекаются пресс-релизы и спонсорские статьи.
+  categories:
+    - '^press releases?$'
+    - '^sponsored'
+    - '^partner'
+    - '^pr$'
+  url:
+    - '/press-releases?/'
+    - '/sponsored/'
+    - '/partner-content/'
+
+routing:
+  # Сначала проверяются «жёсткие» ветки: если совпало — побеждают всегда.
+  # Потом ветка источника по умолчанию (если её слова есть в тексте).
+  # Потом остальные по порядку.
+  hard: [people, memes]
+  order: [macro, commodities, us, crypto, whales]
+  keywords:
+    people:
+      - '^\W*(president\s+)?(donald\s+)?trump\s*(:|says\b|posts\b)'
+      - '^\W*(elon\s+)?musk\s*(:|says\b|posts\b)'
+      - '^\W*(michael\s+)?saylor\s*(:|says\b)'
+      - '^\W*(?-i:CZ)\s*(:|says\b)'
+      - '^\W*(jd\s+)?vance\s*(:|says\b)'
+      - '^\W*(scott\s+)?bessent\s*(:|says\b)'
+      - '^\W*(howard\s+)?lutnick\s*(:|says\b)'
+      - '\bтрамп\s+(заявил|написал|сообщил)'
+      - '\bмаск\s+(заявил|написал|сообщил)'
+      - '^\W*трамп\s*:'
+      - '^\W*маск\s*:'
+    memes:
+      - '\bmeme ?coins?\b'
+      - 'мемкоин'
+      - '\bpump\.?fun\b'
+      - '(?-i:\b(PEPE|SHIB|BONK|WIF|FLOKI|FARTCOIN|PENGU|PNUT|POPCAT|MOODENG|SPX6900|BRETT|TURBO|NEIRO)\b)'
+      - '\bdogecoin\b'
+      - '\$TRUMP\b'
+      - '\bwill (list|delist)\b'
+      - '\b(new )?listings?\b'
+      - '\bdelist'
+      - 'листинг'
+    macro:
+      - '\b(cpi|ppi|pce|gdp|fomc|nfp|ism|pmi)\b'
+      - '\bnon-?farm\b'
+      - '\bpayrolls?\b'
+      - '\bjobless claims\b'
+      - '\bunemployment\b'
+      - '\bfed(eral reserve)?\b'
+      - '\bpowell\b'
+      - '\brate (cut|hike)s?\b'
+      - '\binterest rates?\b'
+      - '\btreasur(y|ies)\b'
+      - '\byields?\b'
+      - '\binflation\b'
+      - '\brecession\b'
+      - '\btariffs?\b'
+      - '\b(ecb|boj|pboc|boe)\b'
+      - 'ставк'
+      - 'инфляц'
+      - '\bфрс\b'
+      - 'пошлин'
+      - '\bввп\b'
+      - 'безработиц'
+      - '#макро'
+      - '#ставка'
+    commodities:
+      - '\b(oil|crude|brent|wti|opec\+?|gasoline|natural gas|lng)\b'
+      - '\b(gold|silver|copper|platinum|palladium)\b'
+      - '\b(wheat|corn|soybeans?)\b'
+      - 'нефт'
+      - '\bбрент'
+      - '\bопек'
+      - '\bгаз\b'
+      - 'золот'
+      - 'серебр'
+      - '#сырье'
+      - '#металлы'
+    us:
+      - '\bnasdaq\b'
+      - '\bs&p ?(500)?\b'
+      - '\bdow jones\b'
+      - '\brussell 2000\b'
+      - '(?-i:\b(SPX|NDX|QQQ|SPY|NVDA|AAPL|MSFT|GOOGL?|AMZN|META|TSLA|AVGO|AMD|NFLX|PLTR|MSTR|COIN|HOOD|INTC|ORCL|SMCI|TSM)\b)'
+      - '\b(nvidia|apple|microsoft|alphabet|google|amazon|tesla|broadcom|netflix|palantir|microstrategy|intel|oracle)\b'
+      - '\bearnings\b'
+      - '\bipo\b'
+      - '\bwall street\b'
+      - 'насдак'
+      - 'уолл-стрит'
+      - '#сша'
+      - '#nasdaq'
+      - '#spx'
+    crypto:
+      - '\b(bitcoin|btc|ethereum|eth|ether|solana|xrp|crypto|cryptocurrenc(y|ies)|stablecoins?|usdt|usdc|tether|defi|altcoins?|blockchain)\b'
+      - '\b(binance|coinbase|okx|bybit|kraken|hyperliquid|bitget|upbit)\b'
+      - 'биткоин'
+      - 'крипт'
+      - 'эфириум'
+      - 'стейблкоин'
+      - 'блокчейн'
+      - '#btc'
+      - '#eth'
+    whales:
+      - '\bwhales?\b'
+      - '\bкит(ы|ов|а)?\b'
+      - '\bon-?chain\b'
+
+urgent:
+  # Копия в 🚨 (со звуком). Проверяется ТОЛЬКО заголовок — первая строка, до 300 знаков:
+  # в длинных постах слова вроде «взлом» или «пошлины» встречаются мимоходом.
+  # Внутри группы повтор глушится на cooldown_minutes, чтобы один CPI из пяти каналов не дал пять пушей.
+  default_cooldown_minutes: 10
+  groups:
+    macro_data:
+      patterns:
+        - '(\bU\.?S\.?\b|united states|\bamerican?\b).{0,25}\b(core )?(cpi|ppi|pce|gdp)\b.*\d'
+        - '\bnon-?farm\b.*\d|\bpayrolls\b.*\d|\bnfp\b.*\d'
+        - '\bjobless claims\b.*\d'
+    fed:
+      patterns:
+        - '\bfomc\b.*\b(statement|decision|cuts?|hikes?|holds?|keeps?|leaves?|raises?|lowers?)\b'
+        - '\bfed\b.{0,20}\b(cuts?|hikes?|holds?|raises?|lowers?|keeps?|leaves?)\b.{0,30}\brates?\b'
+        - '^\W*(fed chair\s+)?powell\s*(:|says\b)'
+        - '\bemergency (rate cut|meeting)\b'
+        - 'фрс\s+(снизил|повысил|сохранил)'
+    tariffs:
+      patterns:
+        - '\btariffs?\b'
+    trump:
+      patterns:
+        - '(?s)^\W*(president\s+)?(donald\s+)?trump\s*(:|says\b).*\b(tariffs?|fed|powell|interest rates?|stock market|stocks|crypto|bitcoin|oil|opec|trade (deal|war)|inflation|economy|china trade)\b'
+    crypto_shock:
+      patterns:
+        - '\b(hack(ed|s)?|exploit(ed|s)?|drained|stolen|взлом\w*)\b.*(\$\s?\d|\d+(\.\d+)?\s?(m|mn|million|b|bn|billion|млн|млрд)\b)'
+        - '\bhalts? (withdrawals|deposits)\b'
+        - '\bfiles? for bankruptcy\b|\bbankrupt(cy)?\b.*\b(exchange|lender)\b'
+        - '\bliquidat\w+\b.*\$\s?\d+(\.\d+)?\s?(b|bn|billion)\b'
+    etf_sec:
+      patterns:
+        - '\betf\b.*\b(approv\w*|reject\w*|den(y|ies|ied))\b'
+        - '\bsec\b.*\b(sues?|sued|charges?|charged|lawsuit)\b'
+    listings:
+      patterns:
+        - '\bwill list\b'
+        - '\bwill delist\b'
+  # Посты Трампа из Truth Social идут в 🚨, только если они про рынок.
+  trump_market:
+    - '\btariffs?\b'
+    - '\bfed\b|\bpowell\b|\binterest rates?\b'
+    - '\bstock market\b|\bdow\b|\bnasdaq\b|\bs&p\b'
+    - '\bcrypto\b|\bbitcoin\b'
+    - '\bchina\b.{0,80}\b(trade|tariffs?|deal|exports?|chips?|soybeans?)\b'
+    - '\boil\b|\bopec\b|\bgasoline\b'
+    - '\btrade (deal|war)\b'
+    - '\binflation\b'
