@@ -24,3 +24,9 @@ def format_item(item: Item, topic_title: str, urgent: bool, now: datetime, tz: t
     if now - item.published_at > SHOW_PUBLISHED_AFTER:
         footer += f" · опубликовано {item.published_at.astimezone(tz):%H:%M}"
     return f"{head}\n{escape(_truncate(item.text))}\n{footer}"
+
+
+def format_article_line(item: Item) -> str:
+    """Одна строка часовой подборки статей."""
+    title = _truncate(item.text, 200)
+    return f'• <b>{escape(item.source_name)}</b>: <a href="{escape(item.url, quote=True)}">{escape(title)}</a>'

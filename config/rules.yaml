@@ -151,7 +151,7 @@ urgent:
     macro_data:
       patterns:
         - '(\bU\.?S\.?\b|united states|\bamerican?\b).{0,25}\b(core )?(cpi|ppi|pce|gdp)\b.*\d'
-        - '\bnon-?farm\b.*\d|\bpayrolls\b.*\d|\bnfp\b.*\d'
+        - '(\bU\.?S\.?\b|united states|\bamerican?\b).{0,25}\b(non-?farm|payrolls|nfp)\b.*\d'
         - '\bjobless claims\b.*\d'
     fed:
       patterns:
@@ -161,8 +161,11 @@ urgent:
         - '\bemergency (rate cut|meeting)\b'
         - 'фрс\s+(снизил|повысил|сохранил)'
     tariffs:
+      # Только решения США, а не комментарии чиновников других стран про пошлины.
+      cooldown_minutes: 30
       patterns:
-        - '\btariffs?\b'
+        - '(\btrump\b|\bU\.?S\.?\b|white house|united states).{0,50}\b(imposes?|announces?|raises?|hikes?|slaps?|lifts?|suspends?|delays?|pauses?|(will|to) (impose|raise|lift))\b.{0,40}\btariffs?\b'
+        - '(\btrump\b|\bU\.?S\.?\b|white house).{0,50}\b\d+\s?%\s+tariffs?\b'
     trump:
       patterns:
         - '(?s)^\W*(president\s+)?(donald\s+)?trump\s*(:|says\b).*\b(tariffs?|fed|powell|interest rates?|stock market|stocks|crypto|bitcoin|oil|opec|trade (deal|war)|inflation|economy|china trade)\b'

@@ -44,3 +44,20 @@ def test_silence_respects_per_source_limit():
 def test_failing_source_listed():
     text = summary_text(build_stats(), META, NOW, TZ)
     assert "Bithumb — HTTPStatusError, 4 раз подряд" in text
+
+
+def test_never_seen_channel_flagged_after_silence_limit():
+    stats = build_stats()
+    meta = {**META, "tg:ghost": SourceMeta("Ghost", 48, True)}
+    early = summary_text(stats, meta, NOW, TZ)
+    assert "Ghost" not in early
+    late = summary_text(stats, meta, NOW + timedelta(hours=200), TZ)
+    assert "Ghost — ни одного сообщения" in late
+
+
+def test_started_survives_daily_reset():
+    stats = build_stats()
+    started = stats.started()
+    stats.reset_counters(NOW)
+    assert stats.started() == started
+    assert Stats(stats.to_state()).started() == started

@@ -114,6 +114,25 @@ class TestUrgent:
         "#Политика БЮДЖЕТ РФ НЕ ПОЛУЧИТ ДОПДОХОДОВ, ТАК КАК НЕТ ВЫВОЗНЫХ ПОШЛИН",
         "Trump: Putin wants to make a deal, we need to get Zelenskyy to make a deal",
         "FED'S WILLIAMS SEES ONE MORE RATE HIKE IN 2026, NONE IN 2027",
+        "SWISS NON-FARM PAYROLLS ACTUAL 5.684M (FORECAST -, PREVIOUS 5.698M) $MACRO|FJ",
+        "FRENCH NON-FARM PAYROLLS REVISED ACTUAL 0.0% (FORECAST -, PREVIOUS -0.1%)",
+        "China foreign ministry, on US tariffs announcement: Tariff wars and trade wars serve no one's interests",
+        "EU's Trade Chief Sefcovic: It's important to respect 15% tariff concluded with the US",
+    ])
+    def test_false_alarms_from_november_measurement(self, rules, text):
+        assert rules.urgent_group(text) is None
+
+    @pytest.mark.parametrize("text, group", [
+        ("U.S. NONFARM PAYROLLS +150K (EST. +120K)", "macro_data"),
+        ("*US NONFARM PAYROLLS ACTUAL 150K (FORECAST 120K)", "macro_data"),
+        ("WHITE HOUSE ANNOUNCES 25% TARIFFS ON EU CARS", "tariffs"),
+        ("U.S. TO IMPOSE TARIFFS ON CHINESE CHIPS FROM DEC 1", "tariffs"),
+    ])
+    def test_real_us_events_still_urgent(self, rules, text, group):
+        assert rules.urgent_group(text) == group
+
+    @pytest.mark.parametrize("text", [
+        "FED'S WILLIAMS SEES ONE MORE RATE HIKE IN 2026, NONE IN 2027",
     ])
     def test_false_alarms_from_measurement_are_not_urgent(self, rules, text):
         assert rules.urgent_group(text) is None

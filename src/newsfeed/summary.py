@@ -47,13 +47,17 @@ def summary_text(stats: Stats, meta: dict[str, SourceMeta], now: datetime, tz: t
         lines.append(f"\nБольше всего: {names}")
 
     last_seen = stats.last_seen()
+    started = stats.started()
     silent = []
     for sid, m in meta.items():
-        if not m.watch_silence or sid not in last_seen:
+        if not m.watch_silence:
             continue
-        hours = (now - datetime.fromisoformat(last_seen[sid])).total_seconds() / 3600
-        if hours > m.max_silence_hours:
-            silent.append(f"{escape(m.name)} — {hours:.0f} ч")
+        if sid in last_seen:
+            hours = (now - datetime.fromisoformat(last_seen[sid])).total_seconds() / 3600
+            if hours > m.max_silence_hours:
+                silent.append(f"{escape(m.name)} — {hours:.0f} ч")
+        elif started and (now - datetime.fromisoformat(started)).total_seconds() / 3600 > m.max_silence_hours:
+            silent.append(f"{escape(m.name)} — ни одного сообщения с {_local(started, tz)}")
     if silent:
         lines.append("\n🔇 Молчат: " + "; ".join(silent))
 

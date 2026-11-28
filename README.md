@@ -28,7 +28,7 @@
 3. Напишите в группе любое сообщение.
 4. Узнайте id группы:
    ```bash
-   cd ~/Desktop/news-feed && PYTHONPATH=src .venv/bin/python scripts/find_group.py
+   cd ~/Desktop/news-feed && ~/.venvs/news-feed/bin/python scripts/find_group.py
    ```
    Скрипт спросит токен бота и напечатает `GROUP_ID = -100…`.
 
@@ -36,7 +36,7 @@
 
 ### 5. Вход отдельного аккаунта
 ```bash
-cd ~/Desktop/news-feed && PYTHONPATH=src .venv/bin/python scripts/login.py
+cd ~/Desktop/news-feed && ~/.venvs/news-feed/bin/python scripts/login.py
 ```
 Введите `api_id`, `api_hash`, номер **отдельного** аккаунта и код из Telegram.
 Скрипт напечатает длинную строку — это `TG_SESSION`. **Это полный доступ к аккаунту — никому не показывать.**
@@ -78,11 +78,12 @@ cd ~/Desktop/news-feed && PYTHONPATH=src .venv/bin/python scripts/login.py
 
 ## Для разработки
 
+Окружение Python держится вне Рабочего стола: iCloud выгружает файлы `.venv` в облако, и запуск зависает.
+
 ```bash
+export UV_PROJECT_ENVIRONMENT="$HOME/.venvs/news-feed"
 uv sync
-PYTHONPATH=src uv run pytest -q                                # тесты
-PYTHONPATH=src .venv/bin/python -m newsfeed.main --dry-run      # печатает ленту, ничего не отправляет
-PYTHONPATH=src .venv/bin/python scripts/check_sources.py        # замер источников → reports/
+uv run pytest -q                                      # тесты
+uv run python -m newsfeed.main --dry-run              # печатает ленту, ничего не отправляет
+uv run python scripts/check_sources.py                # замер источников → reports/
 ```
-`PYTHONPATH=src` нужен только на маке: проект лежит на Рабочем столе, macOS прячет служебные файлы
-окружения, и Python их не видит. В Actions это не нужно.

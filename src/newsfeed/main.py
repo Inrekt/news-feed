@@ -21,6 +21,7 @@ import httpx
 from newsfeed.botapi import BotApiError, TopicsError, create_topic, ensure_topics
 from newsfeed.config import Sources, TgSource, load_rules, load_sources
 from newsfeed.dedup import Deduper
+from newsfeed.digest import ArticleDigest
 from newsfeed.logsetup import setup_logging
 from newsfeed.models import Item, Outgoing
 from newsfeed.pipeline import Pipeline, UrgentLimiter
@@ -41,6 +42,7 @@ log = logging.getLogger("newsfeed")
 ROOT = Path(__file__).resolve().parents[2]
 SAVE_EVERY_SECONDS = 60
 PUSH_EVERY_SECONDS = 300
+DIGEST_EVERY_SECONDS = 3600
 DRAIN_SECONDS = 90
 USERBOT_ALERT_EVERY = timedelta(hours=6)
 KINDS = ("telegram", "rss", "exchanges", "calendar")
@@ -93,6 +95,7 @@ class Shift:
         self.chat_id = os.environ.get("GROUP_ID", "")
         self.locks: dict[str, asyncio.Lock] = {}
         self.web_tasks: list[asyncio.Task] = []
+        self.digest = ArticleDigest()
 
     # --- состояние --------------------------------------------------------------------
 
@@ -122,7 +125,20 @@ class Shift:
 
     def emit(self, item: Item) -> None:
         for out in self.pipeline.process(item, utcnow()):
-            self.poster.submit(out)
+            if out.topic == "articles":
+                self.digest.add(out.text_html)
+            else:
+                self.poster.submit(out)
+
+    def flush_digest(self) -> None:
+        for i, text in enumerate(self.digest.flush(utcnow(), self.tz)):
+            self.poster.submit(Outgoing("articles", text, "", silent=True, priority=2,
+                                        key=f"digest:{utcnow().isoformat()}:{i}"))
+
+    async def send_digests(self) -> None:
+        while not self.stop.is_set():
+            await wait_or_stop(self.stop, DIGEST_EVERY_SECONDS)
+            self.flush_digest()
 
     async def recreate_topic(self, topic: str) -> int | None:
         try:
@@ -143,7 +159,7 @@ class Shift:
         text = (
             f"⚠️ <b>Юзербот отвалился</b> ({reason}).\n"
             "Каналы пока читаются через веб-превью — задержка до минуты, остальное работает.\n"
-            "Чтобы вернуть мгновенную скорость: на маке <code>uv run python scripts/login.py</code>, "
+            "Чтобы вернуть мгновенную скорость: на маке <code>~/.venvs/news-feed/bin/python scripts/login.py</code>, "
             "код из Telegram, новую строку — в секрет GitHub <code>TG_SESSION</code>."
         )
         self.poster.submit(Outgoing("service", text, "", silent=False, priority=0, key=f"alert:{now.isoformat()}"))
@@ -218,6 +234,7 @@ class Shift:
             meta = source_meta(self.sources)
             background = [
                 asyncio.create_task(guarded("state", self.keep_state())),
+                asyncio.create_task(guarded("digest", self.send_digests())),
                 asyncio.create_task(guarded("summary", run_daily_summary(
                     self.ctx, self.poster.submit, meta, self.tz, self.sources.calendar.morning_digest_hour))),
             ]
@@ -231,6 +248,7 @@ class Shift:
             for task in [*sources, *self.web_tasks]:
                 task.cancel()
             await asyncio.gather(*sources, *self.web_tasks, return_exceptions=True)
+            self.flush_digest()  # хвост подборки уходит до конца смены, а не теряется
             try:
                 await asyncio.wait_for(poster, DRAIN_SECONDS)
             except TimeoutError:

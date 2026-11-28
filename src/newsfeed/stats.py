@@ -13,6 +13,7 @@ class Stats:
         self._last_seen: dict[str, str] = data.get("last_seen", {})
         self._errors: dict[str, dict] = data.get("errors", {})
         self._since: str | None = data.get("since")
+        self._started: str | None = data.get("started")  # начало учёта, не сбрасывается сводкой
 
     def _bucket(self, source_id: str) -> dict[str, int]:
         return self._counters.setdefault(source_id, {name: 0 for name in COUNTERS})
@@ -24,6 +25,7 @@ class Stats:
     def mark_seen(self, source_id: str, when: datetime) -> None:
         self._last_seen[source_id] = when.isoformat()
         self._since = self._since or when.isoformat()
+        self._started = self._started or when.isoformat()
 
     def fetch_ok(self, source_id: str) -> None:
         self._errors.pop(source_id, None)
@@ -47,6 +49,9 @@ class Stats:
     def since(self) -> str | None:
         return self._since
 
+    def started(self) -> str | None:
+        return self._started
+
     def reset_counters(self, when: datetime) -> None:
         self._counters = {}
         self._since = when.isoformat()
@@ -57,4 +62,5 @@ class Stats:
             "last_seen": dict(self._last_seen),
             "errors": deepcopy(self._errors),
             "since": self._since,
+            "started": self._started,
         }

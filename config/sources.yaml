@@ -20,6 +20,7 @@ telegram:
   - {handle: whale_alert_io,      name: Whale Alert,          topic: whales, route: fixed, urgent: false}
   - {handle: lookonchainchannel,  name: Lookonchain,          topic: whales, route: fixed, urgent: false}
   - {handle: glassnode,           name: Glassnode,            topic: whales, route: fixed, urgent: false}
+  # Walter Bloomberg с ноября 2026 закрыл веб-превью — приходит только через юзербот.
   - {handle: WalterBloomberg,     name: Walter Bloomberg,     topic: us, note: "неофиц., не Bloomberg"}
   # FinancialJuice — ~300 сообщений в сутки; пропускаем только то, что легло в какую-нибудь ветку.
   - {handle: financialjuice,      name: FinancialJuice,       topic: us, route: keywords_only}

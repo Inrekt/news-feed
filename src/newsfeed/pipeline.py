@@ -3,7 +3,7 @@
 from datetime import datetime, tzinfo
 
 from newsfeed.dedup import Deduper
-from newsfeed.fmt import format_item
+from newsfeed.fmt import format_article_line, format_item
 from newsfeed.models import Item, Outgoing
 from newsfeed.rules import Rules
 from newsfeed.stats import Stats
@@ -76,7 +76,8 @@ class Pipeline:
         outs = [
             Outgoing(
                 topic=topic,
-                text_html=format_item(item, title, urgent=False, now=now, tz=self.tz),
+                text_html=(format_article_line(item) if topic == "articles"
+                           else format_item(item, title, urgent=False, now=now, tz=self.tz)),
                 url=item.url,
                 silent=True,
                 priority=PRIORITY_ARTICLES if topic == "articles" else PRIORITY_NORMAL,
