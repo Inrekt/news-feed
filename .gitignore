@@ -7,3 +7,5 @@ state/
 *.session-journal
 .env
 .DS_Store
+reports/
+.resume-state.md

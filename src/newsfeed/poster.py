@@ -52,14 +52,21 @@ class Poster:
             return
         self._queue.put_nowait((out.priority, next(self._seq), out))
 
-    async def run(self, stop: asyncio.Event) -> None:
-        """Работает, пока не поднят stop И очередь не пуста — так смена дописывает хвост."""
-        while not (stop.is_set() and self._queue.empty()):
+    async def run(self, drain: asyncio.Event) -> None:
+        """Работает, пока не поднят drain И очередь не пуста — так смена дописывает хвост.
+
+        drain поднимается только после того, как источники остановлены и подборка статей сброшена.
+        """
+        while not (drain.is_set() and self._queue.empty()):
             try:
                 _, _, out = await asyncio.wait_for(self._queue.get(), timeout=1.0)
             except TimeoutError:
                 continue
-            await self.deliver(out)
+            try:
+                await self.deliver(out)
+            except Exception as exc:  # одно сообщение не должно останавливать всю отправку
+                log.error("отправка в %r упала: %s", out.topic, type(exc).__name__)
+                self._stats.inc(STATS_ID, "failed")
             await asyncio.sleep(self._spacing)
 
     async def deliver(self, out: Outgoing) -> bool:

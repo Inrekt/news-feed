@@ -14,7 +14,7 @@ from telethon.sessions import StringSession
 from telethon.tl.functions.channels import JoinChannelRequest
 
 from newsfeed.config import TgSource
-from newsfeed.sources.common import Ctx, telegram_item, wait_or_stop
+from newsfeed.sources.common import Ctx, is_fresh, telegram_item, wait_or_stop
 
 log = logging.getLogger(__name__)
 
@@ -122,16 +122,24 @@ class UserListener:
         return None
 
     async def _sweep(self, client: TelegramClient, entities: dict) -> None:
-        for handle, entity in entities.items():
+        for handle, entity in list(entities.items()):
             if self._ctx.stop.is_set():
                 return
             try:
                 await self._catch_up(client, handle, entity)
+            except FATAL_ERRORS:
+                raise
             except errors.FloodWaitError as exc:
                 if exc.seconds > MAX_FLOOD_WAIT_SECONDS:
                     log.warning("FloodWait %dс — пропускаю круг проверки", exc.seconds)
                     return
                 await asyncio.sleep(exc.seconds)
+            except errors.RPCError as exc:
+                # Канал закрылся или забанен: отдаём его веб-превью, остальные каналы не трогаем.
+                log.warning("@%s недоступен юзерботу (%s) — переходит на веб-превью", handle, type(exc).__name__)
+                entities.pop(handle, None)
+                self._by_peer = {k: v for k, v in self._by_peer.items() if v != handle}
+                self._on_uncovered([self._sources[handle]])
             await asyncio.sleep(CHANNEL_PAUSE_SECONDS)
 
     async def _catch_up(self, client: TelegramClient, handle: str, entity) -> None:
@@ -162,6 +170,6 @@ class UserListener:
                 continue
             last = message.id
             text = (message.raw_text or "").strip()
-            if text:
+            if text and is_fresh(message.date):
                 self._ctx.emit(telegram_item(source, message.id, text, message.date))
         self._ctx.state.set("tg", source.handle, last)

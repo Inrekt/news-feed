@@ -62,9 +62,13 @@ class StateStore:
         )
         try:
             out, _ = await asyncio.wait_for(proc.communicate(), PUSH_TIMEOUT_SECONDS)
-        except TimeoutError:
+        except (TimeoutError, asyncio.CancelledError) as exc:
             proc.kill()
+            await proc.wait()
+            if isinstance(exc, asyncio.CancelledError):
+                raise
             log.error("push-state.sh не уложился в %dс", PUSH_TIMEOUT_SECONDS)
             return
         if proc.returncode != 0:
-            log.error("push-state.sh завершился с кодом %s: %s", proc.returncode, out.decode()[-500:])
+            tail = out.decode("utf-8", errors="replace")[-500:]
+            log.error("push-state.sh завершился с кодом %s: %s", proc.returncode, tail)

@@ -43,7 +43,8 @@ ROOT = Path(__file__).resolve().parents[2]
 SAVE_EVERY_SECONDS = 60
 PUSH_EVERY_SECONDS = 300
 DIGEST_EVERY_SECONDS = 3600
-DRAIN_SECONDS = 90
+DRAIN_SECONDS = 300  # смена 335 мин при потолке задания 350 — запас есть
+SETUP_ATTEMPTS = 4
 USERBOT_ALERT_EVERY = timedelta(hours=6)
 KINDS = ("telegram", "rss", "exchanges", "calendar")
 
@@ -91,6 +92,7 @@ class Shift:
         self.limiter = UrgentLimiter(self.rules, self.state.get("urgent_last"))
         self.pipeline = Pipeline(self.rules, self.deduper, self.limiter, self.stats, self.tz)
         self.stop = asyncio.Event()
+        self.drain = asyncio.Event()  # поднимается после остановки источников и сброса подборки
         self.token = os.environ.get("BOT_TOKEN", "")
         self.chat_id = os.environ.get("GROUP_ID", "")
         self.locks: dict[str, asyncio.Lock] = {}
@@ -146,6 +148,9 @@ class Shift:
         except BotApiError as exc:
             log.error("ветку %r не удалось пересоздать: %s", topic, exc.description)
             return None
+        except httpx.HTTPError as exc:
+            log.error("ветку %r не удалось пересоздать: сеть, %s", topic, type(exc).__name__)
+            return None
         self.state.set("topics", topic, thread)
         log.warning("ветка %r была удалена — создана заново", topic)
         return thread
@@ -189,18 +194,34 @@ class Shift:
                                 on_uncovered=self.start_web)
         try:
             await listener.run()
+            return
+        except asyncio.CancelledError:
+            raise
         except UserbotDown as exc:
-            log.error("юзербот отвалился: %s — перехожу на веб-превью", exc)
-            self.alert_userbot_down(str(exc))
-            covered = {t.get_name() for t in self.web_tasks}
-            self.start_web([s for s in sources if f"web:{s.handle}" not in covered])
+            reason = str(exc)
+        except Exception as exc:  # любая другая поломка юзербота — тот же запасной путь
+            reason = type(exc).__name__
+        log.error("юзербот отвалился: %s — перехожу на веб-превью", reason)
+        self.alert_userbot_down(reason)
+        covered = {t.get_name() for t in self.web_tasks}
+        self.start_web([s for s in sources if f"web:{s.handle}" not in covered])
 
     # --- смена целиком ----------------------------------------------------------------
 
     async def setup_topics(self) -> dict[str, int]:
+        """Ветки группы; сбой сети на старте не должен рвать цепочку смен."""
         if self.args.dry_run:
             return {}
-        topics = await ensure_topics(self.http, self.token, self.chat_id, self.rules, self.state.get("topics") or {})
+        for attempt in range(SETUP_ATTEMPTS):
+            try:
+                topics = await ensure_topics(self.http, self.token, self.chat_id, self.rules,
+                                             self.state.get("topics") or {})
+                break
+            except httpx.HTTPError as exc:
+                if attempt == SETUP_ATTEMPTS - 1:
+                    raise TopicsError(f"нет связи с Telegram: {type(exc).__name__}") from None
+                log.warning("ветки: сеть (%s), повтор через %dс", type(exc).__name__, 5 * 2 ** attempt)
+                await asyncio.sleep(5 * 2 ** attempt)
         self.state.set_section("topics", topics)
         self.state.save()
         return topics
@@ -241,7 +262,7 @@ class Shift:
             if self.args.max_runtime_minutes > 0:
                 background.append(asyncio.create_task(self.stop_after(self.args.max_runtime_minutes)))
             sources = [asyncio.create_task(t) for t in self.source_tasks()]
-            poster = asyncio.create_task(self.poster.run(self.stop))
+            poster = asyncio.create_task(self.poster.run(self.drain))
             log.info("смена началась: %s", ", ".join(sorted(self.only)))
 
             await self.stop.wait()
@@ -249,10 +270,13 @@ class Shift:
                 task.cancel()
             await asyncio.gather(*sources, *self.web_tasks, return_exceptions=True)
             self.flush_digest()  # хвост подборки уходит до конца смены, а не теряется
+            self.drain.set()
             try:
                 await asyncio.wait_for(poster, DRAIN_SECONDS)
             except TimeoutError:
                 log.warning("очередь не успела опустеть, осталось %d сообщений", self.poster.pending())
+            except Exception as exc:
+                log.error("отправка упала: %s", type(exc).__name__)
             for task in background:
                 task.cancel()
             await asyncio.gather(*background, return_exceptions=True)

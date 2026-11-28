@@ -20,9 +20,9 @@ def ok():
 
 
 async def drain(poster):
-    stop = asyncio.Event()
-    stop.set()
-    await asyncio.wait_for(poster.run(stop), timeout=5)
+    done = asyncio.Event()
+    done.set()
+    await asyncio.wait_for(poster.run(done), timeout=5)
 
 
 @respx.mock
@@ -97,3 +97,20 @@ async def test_token_not_in_error_text():
         poster = Poster(http, TOKEN, "-100", stats, topics={"crypto": 5}, spacing=0)
         assert not await poster.deliver(out("crypto"))
     assert stats.snapshot()["poster"]["failed"] == 1
+
+
+@respx.mock
+async def test_network_error_in_recreate_does_not_kill_run():
+    respx.post(SEND).mock(return_value=httpx.Response(
+        400, json={"ok": False, "error_code": 400, "description": "Bad Request: message thread not found"}))
+
+    async def recreate(topic):
+        raise httpx.ConnectError("boom")
+
+    async with httpx.AsyncClient() as http:
+        stats = Stats()
+        poster = Poster(http, TOKEN, "-100", stats, topics={"crypto": 5}, spacing=0, recreate=recreate)
+        poster.submit(out("crypto"))
+        poster.submit(out("crypto"))
+        await drain(poster)
+    assert stats.snapshot()["poster"]["failed"] == 2

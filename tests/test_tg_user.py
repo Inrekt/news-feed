@@ -1,6 +1,6 @@
 import asyncio
-from dataclasses import dataclass
-from datetime import datetime, timezone
+from dataclasses import dataclass, field
+from datetime import datetime, timedelta, timezone
 
 import pytest
 
@@ -18,7 +18,7 @@ SOURCE = TgSource(handle="TreeNewsFeed", name="Tree News", topic="crypto", route
 class FakeMessage:
     id: int
     raw_text: str
-    date: datetime = datetime(2026, 10, 15, 12, 0, tzinfo=timezone.utc)
+    date: datetime = field(default_factory=lambda: datetime.now(timezone.utc))
 
 
 @pytest.fixture
@@ -52,3 +52,12 @@ def test_same_message_from_event_and_sweep_emitted_once(listener):
     lst.process("treenewsfeed", [FakeMessage(11, "CPI")])
     lst.process("treenewsfeed", [FakeMessage(11, "CPI")])
     assert len(emitted) == 1
+
+
+def test_stale_messages_after_long_gap_not_emitted(listener):
+    lst, ctx, emitted = listener
+    ctx.state.set("tg", "TreeNewsFeed", 10)
+    old = datetime.now(timezone.utc) - timedelta(hours=12)
+    lst.process("treenewsfeed", [FakeMessage(11, "old CPI", old), FakeMessage(12, "fresh")])
+    assert [i.text for i in emitted] == ["fresh"]
+    assert ctx.state.get("tg", "TreeNewsFeed") == 12

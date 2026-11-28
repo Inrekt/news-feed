@@ -12,7 +12,7 @@ from datetime import datetime
 from bs4 import BeautifulSoup
 
 from newsfeed.config import TgSource
-from newsfeed.sources.common import Ctx, poll_forever, telegram_item
+from newsfeed.sources.common import Ctx, is_fresh, poll_forever, telegram_item
 
 log = logging.getLogger(__name__)
 
@@ -87,7 +87,7 @@ async def run_tg_web(source: TgSource, ctx: Ctx, locks: dict[str, asyncio.Lock])
                     ctx.state.set("tg", source.handle, newest)
                 return
             for post in await fetch_since(ctx, source.handle, last):
-                if post.text:
+                if post.text and is_fresh(post.date):
                     ctx.emit(telegram_item(source, post.id, post.text, post.date))
                 ctx.state.set("tg", source.handle, post.id)
 

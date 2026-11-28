@@ -96,6 +96,11 @@ async def poll_forever(source_id: str, interval: float, once: Callable[[], Await
         await wait_or_stop(ctx.stop, delay)
 
 
+def is_fresh(when: datetime, now: datetime | None = None) -> bool:
+    """После долгого простоя старые посты не шлём (и не пушим), но id сдвигаем."""
+    return (now or utcnow()) - when <= MAX_ITEM_AGE
+
+
 def telegram_item(source: TgSource, message_id: int, text: str, date: datetime) -> Item:
     return Item(
         source_id=source.source_id,
